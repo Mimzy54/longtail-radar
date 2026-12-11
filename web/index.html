@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LongTail Radar — Solana launch &amp; trap radar</title>
+<style>
+  :root{--bg:#0a0f1a;--panel:#111827;--panel2:#0d1424;--line:#1f2a44;--txt:#e6edf7;--mut:#8fa3c0;
+        --amber:#ffb224;--lime:#b6f34c;--red:#ff5d5d;--orange:#ff9f43;--green:#3ddc97;--blue:#54c8ff}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+  header{padding:22px 28px 10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:14px;align-items:baseline}
+  h1{font-size:26px;margin:0;letter-spacing:.3px} h1 .dot{color:var(--amber)}
+  .sub{color:var(--mut);max-width:760px}
+  .meta{margin-left:auto;color:var(--mut);font-size:13px;text-align:right}
+  .wrap{padding:18px 28px 40px;max-width:1400px;margin:auto}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0 20px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .kpi b{font-size:26px;display:block} .kpi span{color:var(--mut);font-size:13px}
+  .kpi.trap b{color:var(--red)} .kpi.clean b{color:var(--green)} .kpi.imp b{color:var(--amber)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.6px;background:var(--panel2)}
+  tr:hover{background:#141f36} tr{cursor:pointer}
+  .sym{font-weight:700;font-size:16px} .name{color:var(--mut);font-size:12px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;margin:2px 3px 2px 0;border:1px solid}
+  .critical{color:#fff;background:#8c1d1d;border-color:#ff5d5d}.high{color:#ffd9d9;background:#5c2320;border-color:#ff8a5d}
+  .medium{color:#ffe9c4;background:#57451a;border-color:#ffb224}.low{color:#d6f5e3;background:#173d2c;border-color:#3ddc97}
+  .risk{font-weight:800;font-size:18px}.r-hi{color:var(--red)}.r-mid{color:var(--orange)}.r-lo{color:var(--green)}
+  .verdict{font-size:12px;color:var(--mut)}
+  #detail{background:var(--panel);border:1px solid var(--amber);border-radius:12px;padding:18px;margin-top:18px;display:none}
+  #detail h2{margin:0 0 6px} .flag{border-left:3px solid var(--amber);padding:6px 10px;margin:8px 0;background:var(--panel2)}
+  .flag code{color:var(--blue)} .flag .src{color:var(--mut);font-size:12px}
+  .method{color:var(--mut);margin-top:26px;font-size:14px;max-width:900px}
+  .method b{color:var(--txt)}
+  button{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+  button.on{border-color:var(--amber);color:var(--amber)}
+  .filters{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+  a{color:var(--blue)}
+  .checkbar{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap;align-items:center}
+  .checkbar input{flex:1;min-width:260px;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px}
+  .checkbar .hint{color:var(--mut);font-size:12px;width:100%}
+  .spark{display:block}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>LongTail Radar<span class="dot">.</span></h1>
+    <div class="sub">Which long-tail Solana tokens are about to matter — and which are traps?
+      An autonomous agent scans CoinGecko onchain pools, audits every token for rug-shaped risk,
+      cross-checks names against 198 protocols that have <b>no token</b>, and logs the evidence for every verdict.</div>
+  </div>
+  <div class="meta" id="meta">loading…</div>
+</header>
+<div class="wrap">
+  <div class="kpis" id="kpis"></div>
+  <div class="checkbar">
+    <input id="checkInput" placeholder="Paste any Solana mint address to check it…">
+    <button id="checkBtn">Check token</button>
+    <span class="hint">Runs the same caution audit. Board + saved checks answer instantly here; for a brand-new mint run <code>python3 src/agent.py --check &lt;mint&gt;</code> and refresh.</span>
+  </div>
+  <div class="filters">
+    <button data-f="all" class="on">All</button>
+    <button data-f="trap">Traps</button>
+    <button data-f="clean">Cleaner tiers</button>
+    <button data-f="impostor">Impostor watch</button>
+  </div>
+  <table>
+    <thead><tr><th>#</th><th>Token</th><th>24h trend</th><th>Opportunity</th><th>Risk</th><th>Liquidity</th><th>Vol 24h</th><th>Traders</th><th>24h</th><th>Flags</th><th>Verdict</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="detail"></div>
+  <div class="method">
+    <b>How to read this.</b> Risk is a 0–100 caution score from published thresholds (thin liquidity,
+    wash-volume shape, pool age, bot-like activity, mint/freeze authority still active, holder concentration,
+    impostor name match). Every flag shows the observed value, the threshold, and its source — click any row
+    for the full decision log. Opportunity = momentum (volume, unique traders) minus risk.
+    Data: CoinGecko onchain API (Solana pools) + Solana RPC (mint facts) + a DefiLlama-snapshot board of
+    198 pre-token protocols. A risk screen, not financial advice.
+  </div>
+</div>
+<script>
+const fmt$=v=>v==null?'—':'$'+Math.round(v).toLocaleString();
+const fmtN=v=>v==null?'—':Math.round(v).toLocaleString();
+let DATA=null, FILTER='all', CHECKS=[];
+Promise.all([fetch('../data/radar.json').then(r=>r.json()),
+             fetch('../data/checks.json').then(r=>r.ok?r.json():[]).catch(()=>[])])
+.then(([d,c])=>{DATA=d;CHECKS=c;render();
+  const params=new URLSearchParams(location.search);
+  const q=params.get('detail');
+  if(q){const i=d.tokens.findIndex(x=>(x.token_symbol||'').toLowerCase()===q.toLowerCase());if(i>=0)detail(i);}
+  const chk=params.get('check');
+  if(chk){document.getElementById('checkInput').value=chk;runCheck();}
+});
+function spark(x){
+  const c=(x.ohlcv||{}).closes||[]; if(c.length<2)return '<span class="name">no data</span>';
+  const w=110,h=30,mn=Math.min(...c),mx=Math.max(...c),rg=(mx-mn)||1;
+  const pts=c.map((v,i)=>`${(i/(c.length-1)*w).toFixed(1)},${(h-3-(v-mn)/rg*(h-6)).toFixed(1)}`).join(' ');
+  const col=c[c.length-1]>=c[0]?'#3ddc97':'#ff5d5d';
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${col}" stroke-width="2" points="${pts}"/></svg>`;
+}
+function showCheck(x){
+  const d=document.getElementById('detail'); d.style.display='block';
+  d.innerHTML=`<h2>Paste-check: ${x.token_symbol||'?'} — ${x.verdict}</h2>
+   <div class="verdict">${x.token_name||''} · ${x.token_address||''} · checked ${x.checked_at||x.fetched_at}</div>
+   <p><b>Risk ${x.risk_score}/100</b> · Opportunity ${x.opportunity_score} · Liquidity ${fmt$(x.liquidity_usd)} · Vol 24h ${fmt$(x.volume_24h_usd)}</p>
+   ${spark(x)}
+   ${x.flags.length?x.flags.map(f=>`<div class="flag"><span class="pill ${f.severity}">${f.severity}</span>
+     <b>${f.rule.replaceAll('_',' ')}</b> — observed <code>${f.observed}</code>, threshold <code>${f.threshold}</code><br>
+     ${f.note}<br><span class="src">Source: ${f.source}</span></div>`).join(''):'<p>No caution flags triggered at published thresholds.</p>'}`;
+  d.scrollIntoView({behavior:'smooth'});
+}
+function runCheck(){
+  const v=document.getElementById('checkInput').value.trim(); if(!v)return;
+  const all=[...CHECKS,...DATA.tokens];
+  const hit=all.find(x=>x.token_address===v)||all.find(x=>(x.token_symbol||'').toLowerCase()===v.toLowerCase());
+  if(hit){showCheck(hit);return;}
+  const d=document.getElementById('detail'); d.style.display='block';
+  d.innerHTML=`<h2>Not in tonight's scan yet</h2><p>This static demo answers from the agent's saved board and checks. To audit this mint live, run:</p><p><code>python3 src/agent.py --check ${v}</code></p><p class="verdict">The agent fetches its CoinGecko pools, token info, OHLCV and Solana mint facts, runs the identical caution audit, appends the verdict to the decision log, and saves it to data/checks.json for this panel.</p>`;
+  d.scrollIntoView({behavior:'smooth'});
+}
+document.getElementById('checkBtn').onclick=runCheck;
+document.getElementById('checkInput').addEventListener('keydown',e=>{if(e.key==='Enter')runCheck();});
+function riskClass(r){return r>=55?'r-hi':r>=30?'r-mid':'r-lo'}
+function render(){
+  const t=DATA.tokens;
+  document.getElementById('meta').innerHTML=`Scan: ${DATA.generated_at}<br>Network: Solana · ${t.length} tokens`;
+  const traps=t.filter(x=>x.risk_score>=55).length, clean=t.filter(x=>x.risk_score<30).length,
+        imp=t.filter(x=>x.flags.some(f=>f.rule==='possible_impostor'||f.rule==='name_collision_verify')).length;
+  document.getElementById('kpis').innerHTML=
+    `<div class="kpi"><b>${t.length}</b><span>tokens scanned</span></div>
+     <div class="kpi trap"><b>${traps}</b><span>rated TRAP</span></div>
+     <div class="kpi clean"><b>${clean}</b><span>cleaner tiers</span></div>
+     <div class="kpi imp"><b>${imp}</b><span>impostor watch</span></div>
+     <div class="kpi"><b>${t.reduce((a,x)=>a+x.flags.length,0)}</b><span>evidence flags logged</span></div>`;
+  let rows=t;
+  if(FILTER==='trap')rows=t.filter(x=>x.risk_score>=55);
+  if(FILTER==='clean')rows=t.filter(x=>x.risk_score<30);
+  if(FILTER==='impostor')rows=t.filter(x=>x.flags.some(f=>f.rule==='possible_impostor'||f.rule==='name_collision_verify'));
+  document.getElementById('rows').innerHTML=rows.map((x,i)=>`<tr onclick="detail(${t.indexOf(x)})">
+    <td>${i+1}</td>
+    <td><div class="sym">${x.token_symbol||'?'}</div><div class="name">${x.token_name||''}</div></td>
+    <td>${spark(x)}</td>
+    <td><b>${x.opportunity_score}</b></td>
+    <td><span class="risk ${riskClass(x.risk_score)}">${x.risk_score}</span></td>
+    <td>${fmt$(x.liquidity_usd)}</td><td>${fmt$(x.volume_24h_usd)}</td><td>${fmtN(x.unique_traders_24h)}</td>
+    <td>${x.price_change_24h_pct==null?'—':x.price_change_24h_pct.toFixed(1)+'%'}</td>
+    <td>${x.flags.slice(0,4).map(f=>`<span class="pill ${f.severity}">${f.rule.replaceAll('_',' ')}</span>`).join('')||'<span class="pill low">no flags</span>'}</td>
+    <td class="verdict">${x.verdict}</td></tr>`).join('');
+}
+function detail(i){
+  const x=DATA.tokens[i], d=document.getElementById('detail');
+  d.style.display='block';
+  d.innerHTML=`<h2>${x.token_symbol} — decision log</h2>
+   <div class="verdict">${x.token_name||''} · ${x.token_address||''} · pool ${x.pool_name||''} · fetched ${x.fetched_at}</div>
+   <p><b>Verdict:</b> ${x.verdict} · <b>Risk ${x.risk_score}/100</b> · Opportunity ${x.opportunity_score}</p>
+   ${x.flags.length?x.flags.map(f=>`<div class="flag"><span class="pill ${f.severity}">${f.severity}</span>
+     <b>${f.rule.replaceAll('_',' ')}</b> — observed <code>${f.observed}</code>, threshold <code>${f.threshold}</code><br>
+     ${f.note}<br><span class="src">Source: ${f.source}</span></div>`).join(''):'<p>No caution flags triggered at published thresholds.</p>'}
+   <p class="verdict">Mint authority: ${x.mint.mint_authority||'null (revoked)'} · Freeze authority: ${x.mint.freeze_authority||'null (revoked)'} · Top-10 holder share${x.mint.top10_holder_share==null?' unavailable this cycle (no CoinGecko distribution yet; RPC rate-limited)':x.mint.top10_holder_share_adjusted!=null?' (owner-aware adjusted)':' (CoinGecko distribution; RPC adjustment unavailable this cycle)'}: ${x.mint.top10_holder_share==null?'—':(x.mint.top10_holder_share*100).toFixed(1)+'%'}${x.mint.top10_holder_share_adjusted!=null&&x.mint.top10_holder_share_raw!=null?` (raw ${(x.mint.top10_holder_share_raw*100).toFixed(1)}%, ${(x.mint.excluded_pool_vaults||[]).length} pool vault(s) excluded)`:''}</p>
+   ${spark(x)}`;
+  d.scrollIntoView({behavior:'smooth'});
+}
+document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{FILTER=b.dataset.f;document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('on',x===b));render();});
+</script>
+</body>
+</html>
